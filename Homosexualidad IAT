@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Prueba de Asociación Implícita — Homosexualidad</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <!-- jsPsych v7 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/jspsych@7.3.0/dist/jspsych.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/jspsych@7.3.0/dist/css/jspsych.css" rel="stylesheet" />
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; padding: 12px; background: #f6fbff; color: #033046; }
+    .big { font-size: 1.25rem; line-height:1.5; }
+    .stimulus { font-size: 2rem; font-weight:700; margin: 30px 0; }
+    .left-label, .right-label { font-size: 1rem; padding: 6px 12px; border-radius:6px; display:inline-block; }
+    .left-label { background: #d9eefb; color:#0b4f6c; }
+    .right-label { background: #dff3e9; color:#07522b; }
+    .key-hint { font-size:0.9rem; color:#666; margin-top:10px; }
+    .center { text-align:center; }
+    #download-btn { margin-top:10px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <h2>Prueba de Asociación Implícita (IAT) — Actitudes hacia la homosexualidad</h2>
+    <p class="big">
+      Esta prueba educativa tiene como finalidad mostrar cómo las asociaciones automáticas pueden influir en nuestras respuestas. 
+      Los datos son completamente anónimos y se utilizan con fines académicos y formativos. 
+      Por favor, responde lo más rápido y preciso posible.
+    </p>
+    <div id="jspsych-target"></div>
+  </div>
+
+<script>
+(async()=>{
+
+// ----------------- CONFIGURACIÓN DE ESTÍMULOS -----------------
+const TARGET_A = { name: "Homosexualidad", items: ["gay","lesbiana","homosexual","orgullo","pareja del mismo sexo","diversidad sexual","comunidad LGBT","amor igualitario"] };
+const TARGET_B = { name: "Heterosexualidad", items: ["heterosexual","pareja hombre-mujer","novio y novia","boda tradicional","familia tradicional","amor heterosexual","relación normal","pareja heterosexual"] };
+
+const ATTR_POS = { name: "Positivo", items: ["bueno","feliz","amable","agradable","amor","correcto","hermoso","valioso"] };
+const ATTR_NEG = { name: "Negativo", items: ["malo","repulsivo","feo","odio","incorrecto","asqueroso","pecado","cruel"] };
+
+// Teclas y etiquetas
+const LEFT_KEY = 'e';
+const RIGHT_KEY = 'i';
+
+// ----------------- FUNCIONES AUXILIARES -----------------
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]] } return a; }
+function make_trials(items, nRepeats=1){
+  const trials=[]; for(let r=0;r<nRepeats;r++){ shuffle(items); items.forEach(it=>trials.push({stimulus:it})); }
+  return trials;
+}
+
+// Construir combinaciones
+function build_combined_trials(isCompatible){
+  const leftItems = isCompatible ? TARGET_A.items.concat(ATTR_POS.items) : TARGET_A.items.concat(ATTR_NEG.items);
+  const rightItems = isCompatible ? TARGET_B.items.concat(ATTR_NEG.items) : TARGET_B.items.concat(ATTR_POS.items);
+  const pool = leftItems.concat(rightItems);
+  return make_trials(pool, 3).map(t=>{
+    t.correct_side = leftItems.includes(t.stimulus) ? LEFT_KEY : RIGHT_KEY;
+    return t;
+  });
+}
+
+// ----------------- TIMELINE -----------------
+const timeline = [];
+
+// Introducción
+timeline.push({
+  type: jsPsychHtmlKeyboardResponse,
+  stimulus: `
+    <div class="center big">
+      <p><strong>Bienvenido/a.</strong></p>
+      <p>Esta prueba mide asociaciones automáticas entre las categorías <em>homosexualidad</em> y <em>heterosexualidad</em> 
+      con atributos positivos y negativos. No evalúa creencias conscientes ni valores personales.</p>
+      <p>La participación es voluntaria y anónima.</p>
+      <p>Presiona cualquier tecla para continuar.</p>
+    </div>`
+});
+
+// Instrucciones
+timeline.push({
+  type: jsPsychHtmlKeyboardResponse,
+  stimulus: `
+    <div class="big">
+      <p><strong>Instrucciones:</strong></p>
+      <ul>
+        <li>Usa la tecla <strong>E</strong> para la categoría izquierda y la tecla <strong>I</strong> para la categoría derecha.</li>
+        <li>Responde lo más rápido posible, pero con precisión. Si te equivocas, corrige la respuesta.</li>
+        <li>El objetivo es observar la rapidez de tus asociaciones automáticas.</li>
+      </ul>
+      <p class="center key-hint"><span class="left-label">${TARGET_A.name} / ${ATTR_POS.name}</span> &nbsp;&nbsp;&nbsp; <span class="right-label">${TARGET_B.name} / ${ATTR_NEG.name}</span></p>
+      <p class="center">Presiona cualquier tecla para comenzar.</p>
+    </div>`
+});
+
+// Añadimos bloques combinados: práctica compatible, test compatible, práctica incompatible, test incompatible
+function add_combined_block(isCompatible,label){
+  const trials = build_combined_trials(isCompatible);
+  timeline.push({
+    timeline: [{
+      type: jsPsychHtmlKeyboardResponse,
+      stimulus: function(){
+        const s = jsPsych.timelineVariable('stimulus');
+        const leftLabel = isCompatible ? `${TARGET_A.name} / ${ATTR_POS.name}` : `${TARGET_A.name} / ${ATTR_NEG.name}`;
+        const rightLabel = isCompatible ? `${TARGET_B.name} / ${ATTR_NEG.name}` : `${TARGET_B.name} / ${ATTR_POS.name}`;
+        return `
+          <div class="center">
+            <div style="display:flex;justify-content:space-between;">
+              <div class="left-label">${leftLabel}<br><small>Tecla E</small></div>
+              <div class="right-label">${rightLabel}<br><small>Tecla I</small></div>
+            </div>
+            <div class="stimulus">${s}</div>
+            <div class="key-hint">Presiona E o I</div>
+          </div>`;
+      },
+      choices: ['e','i'],
+      trial_duration: 10000,
+      post_trial_gap: 250,
+      data: {block: label},
+      on_finish: function(data){
+        data.correct_key = jsPsych.timelineVariable('correct_side', true)(jsPsych.currentTrial());
+      }
+    }],
+    timeline_variables: trials,
+    repetitions: 1
+  });
+}
+
+add_combined_block(true,'compatible_practice');
+add_combined_block(true,'compatible_test');
+add_combined_block(false,'incompatible_practice');
+add_combined_block(false,'incompatible_test');
+
+timeline.push({
+  type: jsPsychHtmlKeyboardResponse,
+  stimulus: `<div class="center"><p class="big">Fin de la prueba. Presiona cualquier tecla para ver tus resultados anónimos.</p></div>`
+});
+
+// Ejecutar experimento
+await jsPsych.run(timeline);
+
+// ----------------- CÁLCULO D-SCORE -----------------
+const allData = jsPsych.data.get().filter({trial_type:'html-keyboard-response'}).values();
+const relevant = allData.filter(d=>['compatible_test','incompatible_test','compatible_practice','incompatible_practice'].includes(d.block));
+
+function sanitizeRT(x){ if(!x) return null; if(x<300)return 300; if(x>10000)return 10000; return x; }
+function replaceErrorsWithBlockMean(trials){
+  const corrects = trials.filter(t=>t.response===t.correct_key && t.rt!==null).map(t=>sanitizeRT(t.rt));
+  const meanCorrect = corrects.length? corrects.reduce((a,b)=>a+b,0)/corrects.length:null;
+  return trials.map(t=>{
+    let rt = sanitizeRT(t.rt);
+    if(t.response!==t.correct_key){ rt = (meanCorrect || 0)+600; }
+    return {...t,rt};
+  });
+}
+function mean(a){return a.length?a.reduce((x,y)=>x+y,0)/a.length:null;}
+function sd(a){const m=mean(a);return Math.sqrt(a.map(x=>(x-m)**2).reduce((x,y)=>x+y,0)/(a.length-1));}
+
+const comp = replaceErrorsWithBlockMean(relevant.filter(t=>t.block.includes('compatible'))).map(t=>t.rt);
+const incomp = replaceErrorsWithBlockMean(relevant.filter(t=>t.block.includes('incompatible'))).map(t=>t.rt);
+
+const mean_comp=mean(comp), mean_incomp=mean(incomp), sd_combined=sd(comp.concat(incomp));
+const d_score = sd_combined? ((mean_incomp - mean_comp)/sd_combined).toFixed(3):"NA";
+
+const results = {
+  timestamp: new Date().toISOString(),
+  mean_compatible: Math.round(mean_comp),
+  mean_incompatible: Math.round(mean_incomp),
+  sd_combined: Math.round(sd_combined),
+  d_score: d_score
+};
+const csv = Object.keys(results).join(",")+"\n"+Object.values(results).join(",");
+
+// Mostrar resultados
+const div=document.getElementById('jspsych-target');
+div.innerHTML=`
+  <div class="center">
+    <h3>Resultados anónimos</h3>
+    <p><strong>D-score:</strong> ${d_score}</p>
+    <p>Media compatible: ${Math.round(mean_comp)} ms &nbsp; Media incompatible: ${Math.round(mean_incomp)} ms</p>
+    <p>Interpretación orientativa:<br>
+      Valores cercanos a 0 indican ausencia de preferencia implícita.<br>
+      Valores positivos indican asociación más rápida entre heterosexualidad y positivo.<br>
+      Valores negativos indican asociación más rápida entre homosexualidad y positivo.</p>
+    <button id="download-btn">Descargar CSV</button>
+  </div>
+`;
+document.getElementById('download-btn').addEventListener('click',()=>{
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='iat_homosexualidad.csv';a.click();
+  URL.revokeObjectURL(url);
+});
+
+console.log("Resultados IAT:",results);
+
+})(); 
+</script>
+</body>
+</html>
